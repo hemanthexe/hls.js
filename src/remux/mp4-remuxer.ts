@@ -812,16 +812,21 @@ export default class MP4Remuxer extends Logger implements Remuxer {
         if (!stretchedLastFrame) {
           // On VFR streams, lastFrameDuration can greatly exceed the remaining
           // segment duration and push nextVideoTs past the next segment's start.
-          const deltaToEnd =
-            audioTrackLength > 0 && this.nextAudioTs !== null
-              ? this.nextAudioTs + initTime - VideoSample.pts
-              : chunkMeta.duration > 0
-                ? firstDTS + chunkMeta.duration * timeScale - VideoSample.dts
-                : 0;
-          const overshootTolerance = Math.min(
+          const boundByAudio =
+            audioTrackLength > 0 && this.nextAudioTs !== null;
+          const deltaToEnd = boundByAudio
+            ? this.nextAudioTs! + initTime - VideoSample.pts
+            : chunkMeta.duration > 0
+              ? firstDTS + chunkMeta.duration * timeScale - VideoSample.dts
+              : 0;
+          let overshootTolerance = Math.min(
             averageSampleDuration,
             timeScale * 0.05,
           );
+          if (!boundByAudio && Number.isInteger(chunkMeta.duration)) {
+            // Whole-second #EXTINF values are rounded, so the segment may end up to half a second later.
+            overshootTolerance = Math.max(overshootTolerance, timeScale * 0.5);
+          }
           if (
             deltaToEnd > 0 &&
             lastFrameDuration - deltaToEnd > overshootTolerance

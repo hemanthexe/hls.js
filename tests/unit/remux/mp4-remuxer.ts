@@ -332,6 +332,27 @@ describe('mp4-remuxer', function () {
       const res1 = remuxFragment(mp4Remuxer, 1, vfrSeg1, noAudio, 10, 0);
       expect(res1.video!.startPTS).to.be.closeTo(10, 0.001);
     });
+
+    it('keeps the last frame when it ends within the rounding of a whole-second EXTINF', function () {
+      const initTime = 126000;
+      const vfrSeg0 = makeVfrVideoTrack([
+        initTime,
+        initTime + 3 * 90000,
+        initTime + 6 * 90000,
+        initTime + 9.2 * 90000,
+        initTime + 9.8 * 90000,
+      ]);
+      const noAudio = dummyTrack('audio') as DemuxedAudioTrack;
+      const res0 = remuxFragment(mp4Remuxer, 0, vfrSeg0, noAudio, 0, 10);
+      expect(res0.video!.endPTS).to.be.closeTo(10.4, 0.001);
+
+      const vfrSeg1 = makeVfrVideoTrack([
+        initTime + 10.4 * 90000,
+        initTime + 11.4 * 90000,
+      ]);
+      const res1 = remuxFragment(mp4Remuxer, 1, vfrSeg1, noAudio, 10, 10);
+      expect(res1.video!.startPTS).to.be.closeTo(10.4, 0.001);
+    });
   });
 });
 
